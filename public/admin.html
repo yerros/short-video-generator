@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin - Short Video Generator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-200 antialiased flex">
+  <!-- Sidebar -->
+  <aside class="w-56 shrink-0 border-r border-slate-700/50 bg-slate-900/50 p-4">
+    <h1 class="mb-6 text-lg font-semibold text-white">Short Video Generator</h1>
+    <nav class="space-y-1">
+      <a href="#dashboard" class="nav-link block rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-slate-800 hover:text-white" data-view="dashboard">Dashboard</a>
+      <a href="#youtube" class="nav-link block rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-slate-800 hover:text-white" data-view="youtube">Youtube Videos</a>
+      <a href="#vidzard" class="nav-link block rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-slate-800 hover:text-white" data-view="vidzard">Vidzard API</a>
+      <a href="#vizard" class="nav-link block rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-slate-800 hover:text-white" data-view="vizard">Vizard Clips</a>
+      <a href="/ui" class="block rounded-lg px-3 py-2 text-sm text-slate-400 hover:bg-slate-800 hover:text-sky-400" target="_blank">Bull Board →</a>
+    </nav>
+    <div class="mt-6 border-t border-slate-700/50 pt-4">
+      <label class="flex items-center gap-2 text-xs text-slate-400">
+        <input type="checkbox" id="autoRefresh" class="rounded border-slate-600 bg-slate-800 text-sky-500">
+        <span>Auto-refresh</span>
+      </label>
+      <p id="lastUpdate" class="mt-1 text-xs text-slate-500">–</p>
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <main class="flex-1 overflow-auto">
+    <header class="sticky top-0 z-10 flex items-center justify-end gap-3 border-b border-slate-700/50 bg-slate-950/90 px-6 py-3 backdrop-blur">
+      <button type="button" id="btnRefresh" class="rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-500">Refresh</button>
+    </header>
+
+    <div class="p-6">
+      <!-- View: Dashboard -->
+      <div id="view-dashboard" class="view-content hidden">
+        <section class="mb-8">
+          <h2 class="mb-3 text-sm font-medium uppercase tracking-wider text-slate-400">Add Video</h2>
+          <div class="rounded-xl border border-slate-700/50 bg-slate-800/30 p-4">
+            <form id="formAddVideo" class="flex flex-wrap items-end gap-3">
+              <div class="min-w-0 flex-1">
+                <label for="videoInput" class="mb-1 block text-xs font-medium text-slate-400">YouTube URL or Video ID</label>
+                <input type="text" id="videoInput" name="url" placeholder="https://www.youtube.com/watch?v=... or video ID" class="w-full rounded-lg border border-slate-600 bg-slate-800 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500" />
+              </div>
+              <button type="submit" id="btnAddVideo" class="rounded-lg bg-sky-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-sky-500 disabled:opacity-50">Add</button>
+            </form>
+            <p id="addVideoMessage" class="mt-2 min-h-[1.25rem] text-sm text-slate-400"></p>
+          </div>
+        </section>
+        <section class="mb-8">
+          <h2 class="mb-3 text-sm font-medium uppercase tracking-wider text-slate-400">Summary</h2>
+          <div id="stats" class="text-slate-400">Loading...</div>
+        </section>
+      </div>
+
+      <!-- View: Youtube Videos -->
+      <div id="view-youtube" class="view-content hidden">
+        <h2 class="mb-4 text-lg font-medium text-white">Youtube Videos</h2>
+        <div id="youtube-wrap" class="overflow-hidden rounded-xl border border-slate-700/50 bg-slate-800/30">
+          <p class="p-4 text-slate-400">Loading...</p>
+        </div>
+        <div id="youtube-pagination" class="mt-3 flex flex-wrap items-center gap-3"></div>
+      </div>
+
+      <!-- View: Vidzard API -->
+      <div id="view-vidzard" class="view-content hidden">
+        <div class="mb-4 flex items-center justify-between">
+          <h2 class="text-lg font-medium text-white">Vidzard API Keys</h2>
+          <button type="button" id="vidzard-add-btn" class="rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-500">Add API Key</button>
+        </div>
+        <div id="vidzard-wrap" class="overflow-hidden rounded-xl border border-slate-700/50 bg-slate-800/30">
+          <p class="p-4 text-slate-400">Loading...</p>
+        </div>
+        <div id="vidzard-pagination" class="mt-3 flex flex-wrap items-center gap-3"></div>
+      </div>
+
+      <!-- View: Vizard Clips -->
+      <div id="view-vizard" class="view-content hidden">
+        <h2 class="mb-4 text-lg font-medium text-white">Vizard Video (clips)</h2>
+        <div id="vizard-wrap" class="overflow-hidden rounded-xl border border-slate-700/50 bg-slate-800/30">
+          <p class="p-4 text-slate-400">Loading...</p>
+        </div>
+        <div id="vizard-pagination" class="mt-3 flex flex-wrap items-center gap-3"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal overlay -->
+  <div id="modal-overlay" class="fixed inset-0 z-50 hidden bg-black/60" aria-hidden="true"></div>
+  <!-- Vidzard Create modal -->
+  <div id="modal-vidzard-create" class="fixed left-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-slate-600 bg-slate-800 p-6 shadow-xl hidden">
+    <h3 class="mb-4 text-lg font-semibold text-white">Add API Key</h3>
+    <form id="form-vidzard-create">
+      <div class="mb-3">
+        <label class="mb-1 block text-xs font-medium text-slate-400">Name</label>
+        <input type="text" name="name" required class="w-full rounded-lg border border-slate-600 bg-slate-700 px-3 py-2 text-sm text-white" placeholder="e.g. Production" />
+      </div>
+      <div class="mb-4">
+        <label class="mb-1 block text-xs font-medium text-slate-400">API Key</label>
+        <input type="text" name="apiKey" required class="w-full rounded-lg border border-slate-600 bg-slate-700 px-3 py-2 text-sm text-white font-mono" placeholder="Your Vizard API key" />
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" class="modal-close rounded-lg border border-slate-600 px-4 py-2 text-sm text-slate-300 hover:bg-slate-700">Cancel</button>
+        <button type="submit" class="rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-500">Create</button>
+      </div>
+    </form>
+  </div>
+  <!-- Youtube Edit (title) modal -->
+  <div id="modal-youtube-edit" class="fixed left-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-slate-600 bg-slate-800 p-6 shadow-xl hidden">
+    <h3 class="mb-4 text-lg font-semibold text-white">Edit Video Title</h3>
+    <form id="form-youtube-edit">
+      <input type="hidden" name="id" />
+      <div class="mb-4">
+        <label class="mb-1 block text-xs font-medium text-slate-400">Title</label>
+        <input type="text" name="title" class="w-full rounded-lg border border-slate-600 bg-slate-700 px-3 py-2 text-sm text-white" placeholder="Video title" />
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" class="modal-close rounded-lg border border-slate-600 px-4 py-2 text-sm text-slate-300 hover:bg-slate-700">Cancel</button>
+        <button type="submit" class="rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-500">Save</button>
+      </div>
+    </form>
+  </div>
+  <!-- Vidzard Edit modal -->
+  <div id="modal-vidzard-edit" class="fixed left-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-slate-600 bg-slate-800 p-6 shadow-xl hidden">
+    <h3 class="mb-4 text-lg font-semibold text-white">Edit API Key</h3>
+    <form id="form-vidzard-edit">
+      <input type="hidden" name="id" />
+      <div class="mb-3">
+        <label class="mb-1 block text-xs font-medium text-slate-400">Name</label>
+        <input type="text" name="name" required class="w-full rounded-lg border border-slate-600 bg-slate-700 px-3 py-2 text-sm text-white" />
+      </div>
+      <div class="mb-4">
+        <label class="mb-1 block text-xs font-medium text-slate-400">Status</label>
+        <select name="status" class="w-full rounded-lg border border-slate-600 bg-slate-700 px-3 py-2 text-sm text-white">
+          <option value="ACTIVE">ACTIVE</option>
+          <option value="INACTIVE">INACTIVE</option>
+        </select>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" class="modal-close rounded-lg border border-slate-600 px-4 py-2 text-sm text-slate-300 hover:bg-slate-700">Cancel</button>
+        <button type="submit" class="rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-500">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const base = window.location.pathname.replace(/\/$/, '') || '/admin';
+    let currentView = 'dashboard';
+    let youtubePage = 1, youtubeLimit = 20, vidzardPage = 1, vidzardLimit = 20, vizardPage = 1, vizardLimit = 20;
+    const POLL_INTERVAL_MS = 3000;
+    let autoRefreshTimer = null;
+
+    function badgeClass(status) {
+      const s = (status || '').toLowerCase();
+      const b = 'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium';
+      if (s === 'pending') return b + ' bg-amber-500/20 text-amber-400';
+      if (s === 'processing' || s === 'downloading') return b + ' bg-blue-500/20 text-blue-400';
+      if (s === 'completed' || s === 'downloaded') return b + ' bg-emerald-500/20 text-emerald-400';
+      if (s === 'failed') return b + ' bg-red-500/20 text-red-400';
+      if (s === 'active') return b + ' bg-emerald-500/20 text-emerald-400';
+      if (s === 'inactive') return b + ' bg-slate-500/20 text-slate-400';
+      return b + ' bg-slate-500/20 text-slate-400';
+    }
+
+    function showView(name) {
+      currentView = name || 'dashboard';
+      document.querySelectorAll('.view-content').forEach(function (el) { el.classList.add('hidden'); });
+      const viewEl = document.getElementById('view-' + currentView);
+      if (viewEl) viewEl.classList.remove('hidden');
+      document.querySelectorAll('.nav-link').forEach(function (a) {
+        a.classList.remove('bg-slate-800', 'text-sky-400');
+        if (a.getAttribute('data-view') === currentView) a.classList.add('bg-slate-800', 'text-sky-400');
+      });
+      if (currentView === 'dashboard') loadStats();
+      else if (currentView === 'youtube') loadYoutube();
+      else if (currentView === 'vidzard') loadVidzard();
+      else if (currentView === 'vizard') loadVizard();
+      document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString('en-US');
+    }
+
+    function renderPagination(containerId, page, totalPages, limit, total, onPage, onLimit) {
+      const el = document.getElementById(containerId);
+      if (totalPages <= 1 && total <= limit) {
+        el.innerHTML = total > 0 ? '<span class="text-sm text-slate-400">' + total + ' item(s)</span>' : '';
+        return;
+      }
+      const prev = page <= 1 ? '' : '<button type="button" class="page-prev rounded border border-slate-600 px-3 py-1 text-sm text-slate-300 hover:bg-slate-700">Prev</button>';
+      const next = page >= totalPages ? '' : '<button type="button" class="page-next rounded border border-slate-600 px-3 py-1 text-sm text-slate-300 hover:bg-slate-700">Next</button>';
+      const info = '<span class="text-sm text-slate-400">Page ' + page + ' of ' + totalPages + ' (' + total + ' total)</span>';
+      const perPage = '<label class="text-sm text-slate-400">Per page: <select class="limit-select rounded border border-slate-600 bg-slate-800 text-slate-200">' + [10,20,50].map(function(n){ return '<option value="' + n + '"' + (limit === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label>';
+      el.innerHTML = prev + ' ' + next + ' <span class="mx-2">' + info + '</span> ' + perPage;
+      el.querySelectorAll('.page-prev').forEach(function(btn){ btn.addEventListener('click', function(){ onPage(page - 1); }); });
+      el.querySelectorAll('.page-next').forEach(function(btn){ btn.addEventListener('click', function(){ onPage(page + 1); }); });
+      el.querySelectorAll('.limit-select').forEach(function(sel){ sel.addEventListener('change', function(){ onLimit(parseInt(this.value, 10)); }); });
+    }
+
+    async function loadStats() {
+      const el = document.getElementById('stats');
+      try {
+        const r = await fetch(base + '/api/stats');
+        const d = await r.json();
+        el.innerHTML = '<div class="flex flex-wrap gap-4">'
+          + '<div class="rounded-xl border border-slate-700/50 bg-slate-800/50 px-5 py-4"><p class="text-xs text-slate-400">Youtube by status</p><p class="mt-1 font-mono text-sm text-white">' + JSON.stringify(d.youtubeByStatus || {}) + '</p></div>'
+          + '<div class="rounded-xl border border-slate-700/50 bg-slate-800/50 px-5 py-4"><p class="text-xs text-slate-400">Vizard clips by download</p><p class="mt-1 font-mono text-sm text-white">' + JSON.stringify(d.vizardByStatus || {}) + '</p></div>'
+          + '<div class="rounded-xl border border-slate-700/50 bg-slate-800/50 px-5 py-4"><p class="text-xs text-slate-400">Vidzard API keys</p><p class="mt-1 text-lg font-semibold text-white">' + (d.vidzardApiCount ?? 0) + '</p></div></div>';
+      } catch (e) {
+        el.innerHTML = '<p class="text-red-400">Failed: ' + e.message + '</p>';
+      }
+    }
+
+    function tableWrap(html) {
+      return '<div class="overflow-x-auto"><table class="min-w-full divide-y divide-slate-700">' + html + '</table></div>';
+    }
+
+    async function loadYoutube() {
+      const wrap = document.getElementById('youtube-wrap');
+      wrap.innerHTML = '<p class="p-4 text-slate-400">Loading...</p>';
+      try {
+        const r = await fetch(base + '/api/youtube-videos?page=' + youtubePage + '&limit=' + youtubeLimit);
+        const data = await r.json();
+        const list = data.items || [];
+        const total = data.total || 0;
+        const totalPages = data.totalPages || 1;
+        if (!list.length) {
+          wrap.innerHTML = '<p class="p-4 text-slate-400">No data yet.</p>';
+          document.getElementById('youtube-pagination').innerHTML = '';
+          return;
+        }
+        const thead = '<thead><tr class="bg-slate-800/50"><th class="px-4 py-3 text-left text-xs font-medium text-slate-400">ID</th><th class="px-4 py-3 text-left text-xs font-medium text-slate-400">videoId</th><th class="px-4 py-3 text-left text-xs font-medium text-slate-400">title</th><th class="px-4 py-3 text-left text-xs font-medium text-slate-400">status</th><th class="px-4 py-3 text-left text-xs font-medium text-slate-400">projectId</th><th class="px-4 py-3 text-left text-xs font-medium text-slate-400">clips</th><th class="px-4 py-3 text-left text-xs font-medium text-slate-400">createdAt</th><th class="px-4 py-3 text-right text-xs font-medium text-slate-400"></th></tr></thead>';
+        const rows = list.map((v) => '<tr class="border-t border-slate-700/50 hover:bg-slate-800/30"><td class="whitespace-nowrap px-4 py-3 text-sm text-slate-300">' + v.id + '</td><td class="px-4 py-3 text-sm"><a class="text-sky-400 hover:text-sky-300" href="https://www.youtube.com/watch?v=' + encodeURIComponent(v.videoId) + '" target="_blank">' + v.videoId + '</a></td><td class="max-w-[200px] truncate px-4 py-3 text-sm text-slate-300" title="' + (v.title || '') + '">' + (v.title || '–') + '</td><td class="px-4 py-3"><span class="' + badgeClass(v.status) + '">' + v.status + '</span></td><td class="whitespace-nowrap px-4 py-3 text-sm text-slate-300">' + (v.vizardProjectId ?? '–') + '</td><td class="whitespace-nowrap px-4 py-3 text-sm text-slate-300">' + (v._count?.vizardVideos ?? 0) + '</td><td class="whitespace-nowrap px-4 py-3 text-sm text-slate-400">' + (v.createdAt ? new Date(v.createdAt).toLocaleString() : '–') + '</td><td class="px-4 py-3 text-right"><span class="inline-flex items-center gap-2 justify-end flex-wrap"><a class="rounded bg-sky-600/20 px-3 py-1.5 text-sm text-sky-400 hover:bg-sky-600/30" href="' + base + '/video/' + v.id + '">Detail & play</a><button type="button" class="resubmit-btn rounded bg-amber-600/20 px-3 py-1.5 text-sm text-amber-400 hover:bg-amber-600/30 disabled:opacity-50" data-id="' + v.id + '">Resubmit</button><button type="button" class="youtube-edit-btn rounded bg-slate-600/20 px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-600/30" data-id="' + v.id + '" data-title="' + (v.title || '').replace(/"/g, '&quot;') + '">Edit</button><button type="button" class="youtube-delete-btn rounded bg-red-600/20 px-3 py-1.5 text-sm text-red-400 hover:bg-red-600/30" data-id="' + v.id + '">Delete</button></span></td></tr>').join('');
+        wrap.innerHTML = tableWrap(thead + '<tbody class="divide-y divide-slate-700/50">' + rows + '</tbody>');
+        renderPagination('youtube-pagination', youtubePage, totalPages, youtubeLimit, total, function(p){ youtubePage = p; loadYoutube(); }, function(l){ youtubeLimit = l; youtubePage = 1; loadYoutube(); });
+      } catch (e) {
+        wrap.innerHTML = '<p class="p-4 text-red-400">Failed: ' + e.message + '</p>';
+        document.getElementById('youtube-pagination').innerHTML = '';
+      }
+    }
+
+    async function loadVidzard() {
+      const wrap = document.getElementById('vidzard-wrap');
+      wrap.innerHTML = '<p class="p-4 text-slate-400">Loading...</p>';
+      try {
+        const r = await fetch(base + '/api/vidzard-apis?page=' + vidzardPage + '&limit=' + vidzardLimit);
+        const data = await r.json();
+        const list = data.items || [];
+        const total = data.total || 0;
+        const totalPages = data.totalPages || 1;
+        if (!list.length) {
+          wrap.innerHTML = '<p class="p-4 text-slate-400">No API keys yet.</p>';
+          document.getElementById('vidzard-pagination').innerHTML = '';
+          return;
+        }
+        const thead = '<thead><tr class="bg-slate-800/50"><th class="px-4 py-3 text-left text-xs font-medium text-slate-400">ID</th><th class="px-4 py-3 text-left text-xs font-medium text-slate-400">name</th><th class="px-4 py-3 text-left text-xs font-medium text-slate-400">apiKey</th><th class="px-4 py-3 text-left text-xs font-medium text-slate-400">usedCount</th><th class="px-4 py-3 text-left text-xs font-medium text-slate-400">status</th><th class="px-4 py-3 text-right text-xs font-medium text-slate-400">Actions</th></tr></thead>';
+        const rows = list.map((a) => '<tr class="border-t border-slate-700/50 hover:bg-slate-800/30"><td class="px-4 py-3 text-sm text-slate-300">' + a.id + '</td><td class="px-4 py-3 text-sm text-slate-300">' + (a.name || '–') + '</td><td class="px-4 py-3 font-mono text-sm text-slate-400">' + (a.apiKey || '–') + '</td><td class="px-4 py-3 text-sm text-slate-300">' + (a.usedCount ?? 0) + '</td><td class="px-4 py-3"><span class="' + badgeClass(a.status) + '">' + a.status + '</span></td><td class="px-4 py-3 text-right"><span class="inline-flex gap-2"><button type="button" class="vidzard-edit-btn rounded bg-sky-600/20 px-2.5 py-1 text-xs text-sky-400 hover:bg-sky-600/30" data-id="' + a.id + '" data-name="' + (a.name || '').replace(/"/g, '&quot;') + '" data-status="' + (a.status || '') + '">Edit</button><button type="button" class="vidzard-delete-btn rounded bg-red-600/20 px-2.5 py-1 text-xs text-red-400 hover:bg-red-600/30" data-id="' + a.id + '">Delete</button></span></td></tr>').join('');
+        wrap.innerHTML = tableWrap(thead + '<tbody class="divide-y divide-slate-700/50">' + rows + '</tbody>');
+        renderPagination('vidzard-pagination', vidzardPage, totalPages, vidzardLimit, total, function(p){ vidzardPage = p; loadVidzard(); }, function(l){ vidzardLimit = l; vidzardPage = 1; loadVidzard(); });
+      } catch (e) {
+        wrap.innerHTML = '<p class="p-4 text-red-400">Failed: ' + e.message + '</p>';
+        document.getElementById('vidzard-pagination').innerHTML = '';
+      }
+    }
+
+    async function loadVizard() {
+      const wrap = document.getElementById('vizard-wrap');
+      wrap.innerHTML = '<p class="p-4 text-slate-400">Loading...</p>';
+      try {
+        const r = await fetch(base + '/api/vizard-videos?page=' + vizardPage + '&limit=' + vizardLimit);
+        const data = await r.json();
+        const list = data.items || [];
+        const total = data.total || 0;
+        const totalPages = data.totalPages || 1;
+        if (!list.length) {
+          wrap.innerHTML = '<p class="p-4 text-slate-400">No clips yet.</p>';
+          document.getElementById('vizard-pagination').innerHTML = '';
+          return;
+        }
+        const thead = '<thead><tr class="bg-slate-800/50"><th class="px-4 py-3 text-left text-xs font-medium text-slate-400">ID</th><th class="px-4 py-3 text-left text-xs font-medium text-slate-400">videoId</th><th class="px-4 py-3 text-left text-xs font-medium text-slate-400">projectId</th><th class="px-4 py-3 text-left text-xs font-medium text-slate-400">title</th><th class="px-4 py-3 text-left text-xs font-medium text-slate-400">duration</th><th class="px-4 py-3 text-left text-xs font-medium text-slate-400">viralScore</th><th class="px-4 py-3 text-left text-xs font-medium text-slate-400">status</th><th class="px-4 py-3 text-left text-xs font-medium text-slate-400">download</th><th class="max-w-[120px] truncate px-4 py-3 text-left text-xs font-medium text-slate-400">localPath</th><th class="px-4 py-3 text-left text-xs font-medium text-slate-400">createdAt</th><th class="px-4 py-3 text-right text-xs font-medium text-slate-400">Actions</th></tr></thead>';
+        const rows = list.map((v) => {
+          const downloadLink = v.downloadStatus === 'DOWNLOADED' && v.localPath ? '<a class="text-sky-400 hover:text-sky-300" href="' + (window.location.origin + '/youtube/vizard-video/' + v.id + '/download') + '">Download</a>' : '<span class="text-slate-500">–</span>';
+          return '<tr class="border-t border-slate-700/50 hover:bg-slate-800/30"><td class="whitespace-nowrap px-4 py-3 text-sm text-slate-300">' + v.id + '</td><td class="whitespace-nowrap px-4 py-3 text-sm text-slate-300">' + v.videoId + '</td><td class="whitespace-nowrap px-4 py-3 text-sm text-slate-300">' + v.projectId + '</td><td class="max-w-[180px] truncate px-4 py-3 text-sm text-slate-300" title="' + (v.title || '') + '">' + (v.title || '–') + '</td><td class="whitespace-nowrap px-4 py-3 text-sm text-slate-300">' + (v.videoMsDuration != null ? (v.videoMsDuration / 1000).toFixed(1) + 's' : '–') + '</td><td class="whitespace-nowrap px-4 py-3 text-sm text-slate-300">' + (v.viralScore || '–') + '</td><td class="px-4 py-3"><span class="' + badgeClass(v.downloadStatus) + '">' + v.downloadStatus + '</span></td><td class="px-4 py-3 text-sm">' + downloadLink + '</td><td class="max-w-[120px] truncate px-4 py-3 text-xs text-slate-500" title="' + (v.localPath || '') + '">' + (v.localPath || '–') + '</td><td class="whitespace-nowrap px-4 py-3 text-sm text-slate-400">' + (v.createdAt ? new Date(v.createdAt).toLocaleString() : '–') + '</td><td class="px-4 py-3 text-right"><button type="button" class="vizard-delete-btn rounded bg-red-600/20 px-2.5 py-1 text-xs text-red-400 hover:bg-red-600/30" data-id="' + v.id + '">Delete</button></td></tr>';
+        }).join('');
+        wrap.innerHTML = tableWrap(thead + '<tbody class="divide-y divide-slate-700/50">' + rows + '</tbody>');
+        renderPagination('vizard-pagination', vizardPage, totalPages, vizardLimit, total, function(p){ vizardPage = p; loadVizard(); }, function(l){ vizardLimit = l; vizardPage = 1; loadVizard(); });
+      } catch (e) {
+        wrap.innerHTML = '<p class="p-4 text-red-400">Failed: ' + e.message + '</p>';
+        document.getElementById('vizard-pagination').innerHTML = '';
+      }
+    }
+
+    function refresh() {
+      if (currentView === 'dashboard') loadStats();
+      else if (currentView === 'youtube') loadYoutube();
+      else if (currentView === 'vidzard') loadVidzard();
+      else if (currentView === 'vizard') loadVizard();
+      document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString('en-US');
+    }
+
+    function startAutoRefresh() {
+      if (autoRefreshTimer) return;
+      autoRefreshTimer = setInterval(refresh, POLL_INTERVAL_MS);
+    }
+
+    function stopAutoRefresh() {
+      if (autoRefreshTimer) {
+        clearInterval(autoRefreshTimer);
+        autoRefreshTimer = null;
+      }
+    }
+
+    function onVisibilityChange() {
+      if (document.visibilityState === 'hidden') stopAutoRefresh();
+      else if (document.getElementById('autoRefresh').checked) { refresh(); startAutoRefresh(); }
+    }
+
+    document.querySelectorAll('.nav-link').forEach(function (a) {
+      a.addEventListener('click', function (e) {
+        const v = this.getAttribute('data-view');
+        if (v) { e.preventDefault(); window.location.hash = v; showView(v); }
+      });
+    });
+    window.addEventListener('hashchange', function () {
+      const view = (window.location.hash || '#dashboard').slice(1) || 'dashboard';
+      if (['dashboard','youtube','vidzard','vizard'].indexOf(view) >= 0) showView(view);
+    });
+    var hash = (window.location.hash || '#dashboard').slice(1) || 'dashboard';
+    if (['dashboard','youtube','vidzard','vizard'].indexOf(hash) < 0) hash = 'dashboard';
+    showView(hash);
+
+    function showModal(modalId) {
+      document.getElementById('modal-overlay').classList.remove('hidden');
+      document.getElementById(modalId).classList.remove('hidden');
+    }
+    function closeModals() {
+      document.getElementById('modal-overlay').classList.add('hidden');
+      document.querySelectorAll('[id^="modal-"]').forEach(function (el) {
+        if (el.id !== 'modal-overlay') el.classList.add('hidden');
+      });
+    }
+    document.getElementById('modal-overlay').addEventListener('click', closeModals);
+    document.querySelectorAll('.modal-close').forEach(function (btn) {
+      btn.addEventListener('click', closeModals);
+    });
+
+    document.getElementById('vidzard-add-btn').addEventListener('click', function () {
+      document.getElementById('form-vidzard-create').reset();
+      showModal('modal-vidzard-create');
+    });
+    document.getElementById('form-vidzard-create').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const fd = new FormData(this);
+      const name = (fd.get('name') || '').trim();
+      const apiKey = (fd.get('apiKey') || '').trim();
+      if (!name || !apiKey) return;
+      try {
+        const r = await fetch(base + '/api/vidzard-apis', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, apiKey }),
+        });
+        const data = await r.json().catch(() => ({}));
+        if (r.ok) {
+          closeModals();
+          if (currentView === 'vidzard') loadVidzard();
+          else refresh();
+        } else {
+          alert(data.error || 'Failed to create');
+        }
+      } catch (err) {
+        alert('Failed: ' + (err && err.message ? err.message : 'network error'));
+      }
+    });
+    document.getElementById('form-youtube-edit').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const id = this.querySelector('input[name="id"]').value;
+      const title = this.querySelector('input[name="title"]').value;
+      try {
+        const r = await fetch(base + '/api/youtube-videos/' + id, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title }),
+        });
+        const data = await r.json().catch(() => ({}));
+        if (r.ok) {
+          closeModals();
+          if (currentView === 'youtube') loadYoutube();
+          else refresh();
+        } else {
+          alert(data.error || 'Failed to update');
+        }
+      } catch (err) {
+        alert('Failed: ' + (err && err.message ? err.message : 'network error'));
+      }
+    });
+
+    document.getElementById('form-vidzard-edit').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const id = this.querySelector('input[name="id"]').value;
+      const name = (this.querySelector('input[name="name"]').value || '').trim();
+      const status = this.querySelector('select[name="status"]').value;
+      try {
+        const r = await fetch(base + '/api/vidzard-apis/' + id, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, status }),
+        });
+        const data = await r.json().catch(() => ({}));
+        if (r.ok) {
+          closeModals();
+          if (currentView === 'vidzard') loadVidzard();
+          else refresh();
+        } else {
+          alert(data.error || 'Failed to update');
+        }
+      } catch (err) {
+        alert('Failed: ' + (err && err.message ? err.message : 'network error'));
+      }
+    });
+
+    document.getElementById('vidzard-wrap').addEventListener('click', async function (e) {
+      const editBtn = e.target && e.target.closest && e.target.closest('.vidzard-edit-btn');
+      const deleteBtn = e.target && e.target.closest && e.target.closest('.vidzard-delete-btn');
+      if (editBtn) {
+        const id = editBtn.getAttribute('data-id');
+        const name = editBtn.getAttribute('data-name') || '';
+        const status = editBtn.getAttribute('data-status') || 'ACTIVE';
+        document.getElementById('form-vidzard-edit').querySelector('input[name="id"]').value = id;
+        document.getElementById('form-vidzard-edit').querySelector('input[name="name"]').value = name;
+        document.getElementById('form-vidzard-edit').querySelector('select[name="status"]').value = status;
+        showModal('modal-vidzard-edit');
+        return;
+      }
+      if (deleteBtn) {
+        const id = deleteBtn.getAttribute('data-id');
+        if (!id || !confirm('Delete this API key? This cannot be undone.')) return;
+        try {
+          const r = await fetch(base + '/api/vidzard-apis/' + id, { method: 'DELETE' });
+          if (r.ok) loadVidzard();
+          else { var d = await r.json().catch(() => ({})); alert(d.error || 'Delete failed'); }
+        } catch (err) { alert('Failed to delete'); }
+      }
+    });
+
+    document.getElementById('youtube-wrap').addEventListener('click', async function (e) {
+      const resubmitBtn = e.target && e.target.closest && e.target.closest('.resubmit-btn');
+      const deleteBtn = e.target && e.target.closest && e.target.closest('.youtube-delete-btn');
+      if (resubmitBtn) {
+        const id = resubmitBtn.getAttribute('data-id');
+        if (!id) return;
+        resubmitBtn.disabled = true;
+        const origText = resubmitBtn.textContent;
+        resubmitBtn.textContent = 'Resubmitting…';
+        try {
+          const r = await fetch(base + '/api/resubmit-video', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: Number(id) }),
+          });
+          const data = await r.json().catch(() => ({}));
+          if (r.ok) {
+            resubmitBtn.textContent = 'Queued';
+            loadYoutube();
+          } else {
+            resubmitBtn.textContent = data.error || 'Failed';
+            resubmitBtn.disabled = false;
+          }
+        } catch (err) {
+          resubmitBtn.textContent = 'Error';
+          resubmitBtn.disabled = false;
+        }
+        setTimeout(function () { resubmitBtn.textContent = origText; resubmitBtn.disabled = false; }, 3000);
+        return;
+      }
+      const editBtn = e.target && e.target.closest && e.target.closest('.youtube-edit-btn');
+      if (editBtn) {
+        const id = editBtn.getAttribute('data-id');
+        const title = (editBtn.getAttribute('data-title') || '').replace(/&quot;/g, '"');
+        document.getElementById('form-youtube-edit').querySelector('input[name="id"]').value = id;
+        document.getElementById('form-youtube-edit').querySelector('input[name="title"]').value = title;
+        showModal('modal-youtube-edit');
+        return;
+      }
+      if (deleteBtn) {
+        const id = deleteBtn.getAttribute('data-id');
+        if (!id || !confirm('Delete this YouTube video and all its clips? This cannot be undone.')) return;
+        try {
+          const r = await fetch(base + '/api/youtube-videos/' + id, { method: 'DELETE' });
+          if (r.ok) loadYoutube();
+          else { var d = await r.json().catch(() => ({})); alert(d.error || 'Delete failed'); }
+        } catch (err) { alert('Failed to delete'); }
+      }
+    });
+
+    document.getElementById('vizard-wrap').addEventListener('click', async function (e) {
+      const deleteBtn = e.target && e.target.closest && e.target.closest('.vizard-delete-btn');
+      if (deleteBtn) {
+        const id = deleteBtn.getAttribute('data-id');
+        if (!id || !confirm('Delete this Vizard clip? This cannot be undone.')) return;
+        try {
+          const r = await fetch(base + '/api/vizard-videos/' + id, { method: 'DELETE' });
+          if (r.ok) loadVizard();
+          else { var d = await r.json().catch(() => ({})); alert(d.error || 'Delete failed'); }
+        } catch (err) { alert('Failed to delete'); }
+      }
+    });
+
+    document.getElementById('formAddVideo').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const input = document.getElementById('videoInput');
+      const btn = document.getElementById('btnAddVideo');
+      const msgEl = document.getElementById('addVideoMessage');
+      const url = (input.value || '').trim();
+      if (!url) {
+        msgEl.textContent = 'Enter a YouTube URL or video ID.';
+        msgEl.className = 'mt-2 min-h-[1.25rem] text-sm text-amber-400';
+        return;
+      }
+      btn.disabled = true;
+      msgEl.textContent = 'Adding...';
+      msgEl.className = 'mt-2 min-h-[1.25rem] text-sm text-slate-400';
+      try {
+        const r = await fetch(base + '/api/add-video', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: url }),
+        });
+        const data = await r.json().catch(() => ({}));
+        if (r.ok) {
+          msgEl.textContent = data.message || 'Video added.';
+          msgEl.className = 'mt-2 min-h-[1.25rem] text-sm text-emerald-400';
+          input.value = '';
+          loadStats();
+        } else {
+          msgEl.textContent = data.error || 'Failed to add video.';
+          msgEl.className = 'mt-2 min-h-[1.25rem] text-sm text-red-400';
+        }
+      } catch (err) {
+        msgEl.textContent = 'Failed: ' + (err.message || 'network error');
+        msgEl.className = 'mt-2 min-h-[1.25rem] text-sm text-red-400';
+      }
+      btn.disabled = false;
+      setTimeout(function () {
+        if (msgEl.textContent) msgEl.textContent = '';
+      }, 5000);
+    });
+
+    document.getElementById('btnRefresh').addEventListener('click', function () {
+      refresh();
+      if (document.getElementById('autoRefresh').checked) startAutoRefresh();
+    });
+
+    document.getElementById('autoRefresh').addEventListener('change', function () {
+      if (this.checked) { refresh(); startAutoRefresh(); }
+      else stopAutoRefresh();
+    });
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    if (document.getElementById('autoRefresh').checked) startAutoRefresh();
+  </script>
+</body>
+</html>

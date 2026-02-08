@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Detail Video - Admin</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-200 antialiased">
+  <div class="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
+    <!-- Back -->
+    <nav class="mb-6">
+      <a href="/admin" class="inline-flex items-center gap-2 text-sky-400 hover:text-sky-300 transition-colors">
+        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+        Dashboard
+      </a>
+    </nav>
+
+    <div id="content">
+      <p class="text-slate-400">Memuat...</p>
+    </div>
+  </div>
+
+  <script>
+    const pathParts = window.location.pathname.split('/')
+    const id = pathParts[pathParts.length - 1]
+    const base = pathParts.slice(0, -2).join('/') || '/admin'
+
+    function statusBadge(s) {
+      const x = (s || '').toLowerCase()
+      const base = 'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium'
+      if (x === 'completed') return base + ' bg-emerald-500/20 text-emerald-400'
+      if (x === 'processing') return base + ' bg-blue-500/20 text-blue-400'
+      if (x === 'failed') return base + ' bg-red-500/20 text-red-400'
+      if (x === 'downloaded') return base + ' bg-emerald-500/20 text-emerald-400'
+      return base + ' bg-amber-500/20 text-amber-400'
+    }
+
+    if (!id || id === 'video') {
+      document.getElementById('content').innerHTML = '<p class="text-red-400">ID video tidak valid.</p>'
+    } else {
+      fetch(base + '/api/youtube-videos/' + id)
+        .then((r) => {
+          if (!r.ok) throw new Error(r.status === 404 ? 'Video tidak ditemukan' : r.statusText)
+          return r.json()
+        })
+        .then((video) => {
+          let html = ''
+          html += '<div class="mb-8 overflow-hidden rounded-xl border border-slate-700/50 bg-slate-800/30 p-6">'
+          html += '<h1 class="mb-4 text-lg font-semibold text-white">Detail Video</h1>'
+          html += '<dl class="grid gap-3 sm:grid-cols-2">'
+          html += '<div><dt class="text-xs text-slate-400">videoId</dt><dd class="mt-0.5"><a class="text-sky-400 hover:text-sky-300 transition-colors" href="https://www.youtube.com/watch?v=' + encodeURIComponent(video.videoId) + '" target="_blank">' + video.videoId + '</a></dd></div>'
+          html += '<div class="sm:col-span-2"><dt class="text-xs text-slate-400">Judul</dt><dd class="mt-0.5 text-slate-200">' + (video.title || '–') + '</dd></div>'
+          html += '<div><dt class="text-xs text-slate-400">Status</dt><dd class="mt-0.5"><span class="' + statusBadge(video.status) + '">' + video.status + '</span></dd></div>'
+          html += '<div><dt class="text-xs text-slate-400">Vizard Project ID</dt><dd class="mt-0.5 text-slate-200">' + (video.vizardProjectId ?? '–') + '</dd></div>'
+          html += '<div><dt class="text-xs text-slate-400">Clips</dt><dd class="mt-0.5 text-slate-200">' + (video.vizardVideos?.length ?? 0) + '</dd></div>'
+          html += '</dl></div>'
+
+          html += '<section class="mb-8">'
+          html += '<h2 class="mb-3 text-sm font-medium uppercase tracking-wider text-slate-400">Clips (Vizard Video)</h2>'
+          const clips = video.vizardVideos || []
+          if (clips.length === 0) {
+            html += '<p class="rounded-xl border border-slate-700/50 bg-slate-800/30 p-4 text-slate-400">Belum ada clip.</p>'
+          } else {
+            clips.forEach((c) => {
+              const durationSec = c.videoMsDuration != null ? (c.videoMsDuration / 1000).toFixed(1) : '–'
+              html += '<article class="mb-4 overflow-hidden rounded-xl border border-slate-700/50 bg-slate-800/30 p-4">'
+              html += '<h3 class="font-medium text-white">' + (c.title || 'Clip #' + c.id) + '</h3>'
+              html += '<p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-400">'
+              html += 'ID ' + c.id + ' · ' + durationSec + 's · Viral ' + (c.viralScore || '–') + ' · <span class="' + statusBadge(c.downloadStatus) + '">' + c.downloadStatus + '</span>'
+              html += '</p>'
+              if (c.downloadStatus === 'DOWNLOADED') {
+                const watchUrl = window.location.origin + '/youtube/vizard-video/' + c.id + '/watch'
+                const downloadUrl = window.location.origin + '/youtube/vizard-video/' + c.id + '/download'
+                html += '<div class="mt-3">'
+                html += '<video class="w-full max-w-2xl rounded-lg bg-black" controls preload="metadata" src="' + watchUrl + '">Browser tidak mendukung video.</video>'
+                html += '<p class="mt-2"><a class="text-sm text-sky-400 hover:text-sky-300 transition-colors" href="' + downloadUrl + '">Download file</a></p>'
+                html += '</div>'
+              } else {
+                html += '<p class="mt-2 text-sm text-slate-500">Video belum didownload. Status: ' + c.downloadStatus + '</p>'
+              }
+              html += '</article>'
+            })
+          }
+          html += '</section>'
+          document.getElementById('content').innerHTML = html
+        })
+        .catch((e) => {
+          document.getElementById('content').innerHTML = '<p class="text-red-400">' + e.message + '</p>'
+        })
+    }
+  </script>
+</body>
+</html>

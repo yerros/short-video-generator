@@ -1,0 +1,105 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum VideoStatus {
+  PENDING
+  DOWNLOADING
+  DOWNLOADED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum VidzardAPIStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum DownloadStatus {
+  PENDING
+  DOWNLOADING
+  DOWNLOADED
+  FAILED
+}
+
+model YoutubeVideo {
+  id              Int         @id @default(autoincrement())
+  videoId         String      @unique
+  title           String?
+  vizardProjectId Int?
+  status          VideoStatus @default(PENDING)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  // related this vizardVideo with multiple vizardVideos
+  vizardVideos VizardVideo[]
+  vidzardAPI   VidzardAPI?   @relation(fields: [vidzardAPIId], references: [id])
+  vidzardAPIId Int?
+
+  @@index([status])
+  @@index([videoId])
+}
+
+model VidzardAPI {
+  id            Int              @id @default(autoincrement())
+  name          String
+  apiKey        String           @unique
+  usedCount     Int              @default(0)
+  status        VidzardAPIStatus @default(ACTIVE)
+  youtubeVideos YoutubeVideo[]
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  // related this vidzardAPI with multiple vizardVideos
+  vizardVideos VizardVideo[]
+
+  @@index([apiKey])
+  @@index([id])
+}
+
+model VizardVideo {
+  id              Int            @id @default(autoincrement())
+  videoId         String
+  projectId       Int
+  videoUrl        String         @db.Text // URL panjang (CDN + Key-Pair-Id dll), jangan VARCHAR(191)
+  videoMsDuration Int
+  title           String
+  // this long string is the transcript of the video
+  transcript      String         @db.LongText // transcript bisa sangat panjang
+  viralScore      String
+  viralReason     String
+  downloadStatus  DownloadStatus @default(PENDING)
+  localPath       String? // path relatif ke folder downloads, untuk download lokal
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  // related this vizardVideo with a youtubeVideo
+  youtubeVideo   YoutubeVideo? @relation(fields: [youtubeVideoId], references: [id])
+  youtubeVideoId Int?
+
+  // related this vizardVideo with a vidzardAPI
+  vidzardAPI   VidzardAPI? @relation(fields: [vidzardAPIId], references: [id])
+  vidzardAPIId Int?
+
+  @@index([videoId])
+  @@index([projectId])
+  @@index([downloadStatus])
+  @@index([youtubeVideoId])
+  @@index([vidzardAPIId])
+}
